@@ -1,0 +1,185 @@
+-- LocalScript
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+
+-- ===== MOVIMENTO (LIBERADO) =====
+local function setupMovement(char)
+	local humanoid = char:WaitForChild("Humanoid")
+	humanoid.WalkSpeed = 16      -- andar normal
+	humanoid.JumpPower = 50     -- pulo normal
+	humanoid.AutoRotate = true
+end
+
+player.CharacterAdded:Connect(setupMovement)
+if player.Character then
+	setupMovement(player.Character)
+end
+
+-- ===== GUI =====
+local gui = Instance.new("ScreenGui")
+gui.Name = "TeleportButtonsGui"
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- ===== FUNÇÃO BOTÃO =====
+local function createButton(position, color, showLabel)
+	local button = Instance.new("ImageButton")
+	button.Parent = gui
+	button.Size = UDim2.fromOffset(70, 70)
+	button.Position = position
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.BackgroundTransparency = 1
+	button.Image = "rbxassetid://86403482293544"
+	button.ZIndex = 10
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = button
+
+	local tint = Instance.new("Frame")
+	tint.Parent = button
+	tint.Size = UDim2.fromScale(1, 1)
+	tint.BackgroundColor3 = color
+	tint.BackgroundTransparency = 0.2
+	tint.ZIndex = 9
+
+	local tintCorner = Instance.new("UICorner")
+	tintCorner.CornerRadius = UDim.new(1, 0)
+	tintCorner.Parent = tint
+
+	local label
+	if showLabel then
+		label = Instance.new("TextLabel")
+		label.Parent = button
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = ""
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBold
+		label.ZIndex = 11
+	end
+
+	return button, label
+end
+
+-- ===== SOMS =====
+local teleportSound = Instance.new("Sound")
+teleportSound.SoundId = "rbxassetid://139190048645306"
+teleportSound.Volume = 1
+
+local startSound = Instance.new("Sound")
+startSound.SoundId = "rbxassetid://130678633214747"
+startSound.Volume = 1
+
+local touchSound = Instance.new("Sound")
+touchSound.SoundId = "rbxassetid://126438019515433"
+touchSound.Volume = 0.4
+
+-- ===== BOTÃO PRETO =====
+local blackButton = createButton(
+	UDim2.fromScale(0.85, 0.45),
+	Color3.fromRGB(0, 0, 0),
+	false
+)
+teleportSound.Parent = blackButton
+
+local blackReady = true
+
+local function useBlackDash()
+	if not blackReady then return end
+	blackReady = false
+
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	teleportSound:Play()
+	hrp.CFrame = hrp.CFrame + hrp.CFrame.LookVector * 15
+
+	task.wait(0.1)
+	blackReady = true
+end
+
+blackButton.MouseButton1Click:Connect(useBlackDash)
+
+-- ===== BOTÃO VERMELHO =====
+local redButton, redLabel = createButton(
+	UDim2.fromScale(0.75, 0.45),
+	Color3.fromRGB(200, 0, 0),
+	true
+)
+
+startSound.Parent = redButton
+
+local redCooldown = false
+
+local function useRedDash()
+	if redCooldown then return end
+	redCooldown = true
+
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	startSound:Play()
+	startSound.Ended:Wait()
+
+	for i = 1, 6 do
+		teleportSound:Play()
+		hrp.CFrame = hrp.CFrame + hrp.CFrame.LookVector * 15
+		task.wait(0.5)
+	end
+
+	for i = 10, 1, -1 do
+		redLabel.Text = tostring(i)
+		task.wait(1)
+	end
+
+	redLabel.Text = ""
+	redCooldown = false
+end
+
+redButton.MouseButton1Click:Connect(useRedDash)
+
+-- ===== TECLAS PC =====
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.Q then
+		useBlackDash()
+	elseif input.KeyCode == Enum.KeyCode.E then
+		useRedDash()
+	end
+end)
+
+-- ===== SOM AO TOCAR EM PLAYER =====
+local touchCooldown = false
+
+local function onTouched(hit)
+	if touchCooldown then return end
+
+	local char = hit.Parent
+	if not char or char == player.Character then return end
+	if not char:FindFirstChild("Humanoid") then return end
+
+	touchCooldown = true
+	touchSound.Parent = player.Character:WaitForChild("HumanoidRootPart")
+	touchSound:Play()
+
+	task.wait(3)
+	touchCooldown = false
+end
+
+local function connectTouch(char)
+	for _, p in ipairs(char:GetChildren()) do
+		if p:IsA("BasePart") then
+			p.Touched:Connect(onTouched)
+		end
+	end
+end
+
+player.CharacterAdded:Connect(connectTouch)
+if player.Character then
+	connectTouch(player.Character)
+end
